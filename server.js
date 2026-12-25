@@ -65,7 +65,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.stremio',
-    version: '1.1.0',
+    version: '1.2.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -73,7 +73,7 @@ async function manifest() {
     idPrefixes: ['rotvgo-'],
     catalogs: [{
       type: 'tv',
-      id: 'rotvgo-all',
+      id: 'rotvgo-v2',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -121,7 +121,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/rotvgo-all(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/rotvgo-v2(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
