@@ -2,7 +2,7 @@ const http = require('http');
 
 const PORT = process.env.PORT || 7000;
 const PLAYLIST_URLS = (process.env.PLAYLIST_URLS || process.env.PLAYLIST_URL ||
-  'https://iptv-org.github.io/iptv/countries/ro.m3u,https://iptv-org.github.io/iptv/countries/md.m3u,https://iptv-org.github.io/iptv/countries/bg.m3u,https://iptv-org.github.io/iptv/countries/hu.m3u,https://iptv-org.github.io/iptv/countries/rs.m3u,https://iptv-org.github.io/iptv/countries/ua.m3u')
+   'https://iptv-org.github.io/iptv/languages/ron.m3u') iptv/countries/bg.m3u,https://ip
   .split(',').map(s => s.trim()).filter(Boolean);
 const CACHE_MS = 6 * 60 * 60 * 1000;
 
@@ -65,7 +65,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.stremio',
-    version: '1.2.0',
+    version: '1.3.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -73,7 +73,7 @@ async function manifest() {
     idPrefixes: ['rotvgo-'],
     catalogs: [{
       type: 'tv',
-      id: 'rotvgo-v2',
+      id: 'rotvgo-v3',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -121,7 +121,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/rotvgo-v2(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/rotvgo-v3(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
