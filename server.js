@@ -28,7 +28,7 @@ function parsePlaylist(text) {
     const cleanName = name.replace(/\s*\((\d+p|Not 24\/7)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
     if (/\bradio\b/i.test(cleanName)) continue; // fara canale radio
     if (/(music|kids|animation)/i.test(group)) continue; // fara muzica, copii, desene animate
-    let id = 'rotvgo-' + slug(cleanName);
+    let id = 'tvro-' + slug(cleanName);
     if (seen.has(id)) id = id + '-' + (seen.get(id) + 1);
     seen.set(id.replace(/-\d+$/, ''), (seen.get(id.replace(/-\d+$/, '')) || 0) + 1);
     channels.push({ id, name: cleanName, rawName: name, logo, group, url });
@@ -64,16 +64,16 @@ function genres(channels) {
 async function manifest() {
   const channels = await getChannels();
   return {
-    id: 'ro.tvgo.stremio',
-    version: '1.3.0',
+    id: 'ro.tvgo.romania2',
+    version: '2.0.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
     types: ['tv'],
-    idPrefixes: ['rotvgo-'],
+    idPrefixes: ['tvro-'],
     catalogs: [{
       type: 'tv',
-      id: 'rotvgo-v3',
+      id: 'canale-ro',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -121,7 +121,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/rotvgo-v3(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/canale-ro(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
