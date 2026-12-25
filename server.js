@@ -2,7 +2,7 @@ const http = require('http');
 
 const PORT = process.env.PORT || 7000;
 const PLAYLIST_URLS = (process.env.PLAYLIST_URLS || process.env.PLAYLIST_URL ||
-   'https://iptv-org.github.io/iptv/languages/ron.m3u') iptv/countries/bg.m3u,https://ip
+   'https://iptv-org.github.io/iptv/languages/ron.m3u')
   .split(',').map(s => s.trim()).filter(Boolean);
 const CACHE_MS = 6 * 60 * 60 * 1000;
 
