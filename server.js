@@ -161,7 +161,7 @@ function send(res, obj) {
 const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://localhost');
-    const path = decodeURIComponent(u.pathname).replace(/^\/v2(?=\/)/, '');
+    const path = decodeURIComponent(u.pathname).replace(/^\/v[0-9]+(?=\/)/, '');
 
     if (path === '/' ) {
       const channels = await getChannels();
