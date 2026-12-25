@@ -2,9 +2,57 @@ const http = require('http');
 
 const PORT = process.env.PORT || 7000;
 const PLAYLIST_URLS = (process.env.PLAYLIST_URLS || process.env.PLAYLIST_URL ||
-  'https://iptv-org.github.io/iptv/languages/ron.m3u')
+  'https://iptv-org.github.io/iptv/languages/ron.m3u,https://iptv-org.github.io/iptv/countries/ro.m3u')
   .split(',').map(s => s.trim()).filter(Boolean);
 const CACHE_MS = 6 * 60 * 60 * 1000;
+
+const KEEP = new Set([
+  'Bollywood Classic Romania',
+  'iRoast',
+  'iUmor',
+  'Chefi la cutite',
+  'Chefi.ro HD (1080i)',
+  'Food Network (Romania) (576i)',
+  'Crime + Investigation (Romania)',
+  'History (Romania) (576i)',
+  'Love Nature 4K [Geo-blocked]',
+  'National Geographic (Romania) (576i)',
+  'National Geographic Wild (Romania) HD (1080i)',
+  'AXN Spin (576i)',
+  'AXN White (United States) (576i)',
+  'BBC First Romania (576i)',
+  'Antena 1 (Romania) HD',
+  'Kanal D (Romania)',
+  'TVR Sport',
+  'Antena Monden',
+  'Beauty ON (576i)',
+  'MediCOOL TV',
+  'Medika TV',
+  'TLC (Romania) (576i)',
+  'TV Paprika (Romania) (576i)',
+  'AXN Black (United States) Romania (576i)',
+  'AXN CEE Romania HD (1080i)',
+  'CineWow (576i)',
+  'Cinemaraton Plus (1080i)',
+  'Cinemax (Czech Republic) Romania (576i)',
+  'Cinemax 2 Romania (576i)',
+  'FILMBOX+ Comedy Romania',
+  'FILMBOX+ Hits Romania',
+  'FILMBOX+ Love & Crime Romania',
+  'Film Cafe Romania (576i)',
+  'Film Mania Romania',
+  'Film Now (576i)',
+  'HBO 3 (Romania) (576i)',
+  'Nostalgia TV',
+  'Pro Cinema (576i)',
+  'SkyShowtime 1',
+  'SkyShowtime 2',
+  'Viasat Kino (Romania) (576i)',
+  'Warner TV (Romania) (576i)',
+  'HBO (Romania) (576i)',
+  'FILMBOX+ One Romania',
+  'National Geographic Wild (Romania)'
+]);
 
 let cache = { at: 0, channels: [] };
 
@@ -20,7 +68,8 @@ function parsePlaylist(text) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line.startsWith('#EXTINF')) continue;
-    const url = (lines[i + 1] || '').trim();
+    let j = i + 1; while (j < lines.length && lines[j].trim().startsWith('#')) j++;
+    const url = (lines[j] || '').trim();
     if (!/^https?:\/\//.test(url)) continue;
     const name = line.slice(line.lastIndexOf(',') + 1).trim();
     const logo = (line.match(/tvg-logo="([^"]*)"/) || [])[1] || '';
@@ -28,6 +77,7 @@ function parsePlaylist(text) {
     const cleanName = name.replace(/\s*\((\d+p|Not 24\/7)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
     if (/\bradio\b/i.test(cleanName)) continue; // fara canale radio
     if (/(music|kids|animation)/i.test(group)) continue; // fara muzica, copii, desene animate
+    if (!KEEP.has(cleanName)) continue; // doar canalele alese de Alexandru
     let id = 'tvro-' + slug(cleanName);
     if (seen.has(id)) id = id + '-' + (seen.get(id) + 1);
     seen.set(id.replace(/-\d+$/, ''), (seen.get(id.replace(/-\d+$/, '')) || 0) + 1);
