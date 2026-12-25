@@ -2,7 +2,7 @@ const http = require('http');
 
 const PORT = process.env.PORT || 7000;
 const PLAYLIST_URLS = (process.env.PLAYLIST_URLS || process.env.PLAYLIST_URL ||
-  'https://iptv-org.github.io/iptv/countries/ro.m3u,https://iptv-org.github.io/iptv/countries/md.m3u')
+  'https://iptv-org.github.io/iptv/countries/ro.m3u,https://iptv-org.github.io/iptv/countries/md.m3u,https://iptv-org.github.io/iptv/countries/bg.m3u,https://iptv-org.github.io/iptv/countries/hu.m3u,https://iptv-org.github.io/iptv/countries/rs.m3u,https://iptv-org.github.io/iptv/countries/ua.m3u')
   .split(',').map(s => s.trim()).filter(Boolean);
 const CACHE_MS = 6 * 60 * 60 * 1000;
 
@@ -27,6 +27,7 @@ function parsePlaylist(text) {
     const group = (line.match(/group-title="([^"]*)"/) || [])[1] || 'General';
     const cleanName = name.replace(/\s*\((\d+p|Not 24\/7)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
     if (/\bradio\b/i.test(cleanName)) continue; // fara canale radio
+    if (/(music|kids|animation)/i.test(group)) continue; // fara muzica, copii, desene animate
     let id = 'rotvgo-' + slug(cleanName);
     if (seen.has(id)) id = id + '-' + (seen.get(id) + 1);
     seen.set(id.replace(/-\d+$/, ''), (seen.get(id.replace(/-\d+$/, '')) || 0) + 1);
@@ -64,7 +65,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.stremio',
-    version: '1.0.0',
+    version: '1.1.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
