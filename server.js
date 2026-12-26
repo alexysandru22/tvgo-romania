@@ -8,30 +8,10 @@ const CACHE_MS = 6 * 60 * 60 * 1000;
 
 const KEEP = new Set([
   'Bollywood Classic Romania',
-  'iRoast',
-  'iUmor',
-  'Chefi la cutite',
-  'Chefi.ro HD (1080i)',
-  'Food Network (Romania) (576i)',
-  'Crime + Investigation (Romania)',
-  'History (Romania) (576i)',
-  'Love Nature 4K [Geo-blocked]',
-  'National Geographic (Romania) (576i)',
-  'National Geographic Wild (Romania) HD (1080i)',
-  'AXN Spin (576i)',
-  'AXN White (United States) (576i)',
-  'BBC First Romania (576i)',
-  'Antena 1 (Romania) HD',
-  'Kanal D (Romania)',
-  'TVR Sport',
-  'Antena Monden',
-  'Beauty ON (576i)',
-  'MediCOOL TV',
-  'Medika TV',
-  'TLC (Romania) (576i)',
-  'TV Paprika (Romania) (576i)',
   'AXN Black (United States) Romania (576i)',
   'AXN CEE Romania HD (1080i)',
+  'AXN Spin (576i)',
+  'AXN White (United States) (576i)',
   'CineWow (576i)',
   'Cinemaraton Plus (1080i)',
   'Cinemax (Czech Republic) Romania (576i)',
@@ -39,9 +19,12 @@ const KEEP = new Set([
   'FILMBOX+ Comedy Romania',
   'FILMBOX+ Hits Romania',
   'FILMBOX+ Love & Crime Romania',
+  'FILMBOX+ One Romania',
   'Film Cafe Romania (576i)',
   'Film Mania Romania',
   'Film Now (576i)',
+  'HBO (Romania) (576i)',
+  'HBO 2 (Romania) (576i)',
   'HBO 3 (Romania) (576i)',
   'Nostalgia TV',
   'Pro Cinema (576i)',
@@ -49,9 +32,37 @@ const KEEP = new Set([
   'SkyShowtime 2',
   'Viasat Kino (Romania) (576i)',
   'Warner TV (Romania) (576i)',
-  'HBO (Romania) (576i)',
-  'FILMBOX+ One Romania',
-  'National Geographic Wild (Romania)'
+  'BBC First Romania (576i)',
+  'Viasat Epic Drama Romania (576i)',
+  'Crime + Investigation (Romania)',
+  'History (Romania) (576i)',
+  'Love Nature 4K [Geo-blocked]',
+  'National Geographic (Romania) (576i)',
+  'National Geographic Wild (Romania) HD (1080i)',
+  'The Fishing & Hunting Channel HD',
+  'Travel Mix',
+  'HGTV (Romania) (576i)',
+  'TLC (Romania) (576i)',
+  'AntenaPlay Events [Not 24/7]',
+  'AntenaSport',
+  'Digi Sport 1 HD (1080i)',
+  'Digi Sport 2 HD (1080i)',
+  'Digi Sport 3 (576i)',
+  'Digi Sport 4 (1080i)',
+  'Eurosport 1 Romania',
+  'Eurosport 2 Romania',
+  'NBA AntenaPlay',
+  'NHL AntenaPlay [Not 24/7]',
+  'Prima Sport 1',
+  'Prima Sport 2',
+  'Prima Sport 3',
+  'Prima Sport 4 HD',
+  'Prima Sport 5 HD (1080i)',
+  'Realitatea Sportiva',
+  'Sport Extra',
+  'TVR Sport',
+  'Antena 1 (Romania) HD',
+  'PRO TV HD'
 ]);
 
 let cache = { at: 0, channels: [] };
@@ -115,7 +126,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.romania2',
-    version: '2.0.0',
+    version: '3.0.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -123,7 +134,7 @@ async function manifest() {
     idPrefixes: ['tvro-'],
     catalogs: [{
       type: 'tv',
-      id: 'canale-ro',
+      id: 'canale-ro-v4',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -171,7 +182,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/canale-ro(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/canale-ro-v4(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
