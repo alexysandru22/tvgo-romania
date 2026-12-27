@@ -33,6 +33,13 @@ const KEEP = new Set([
   'Viasat Kino (Romania) (576i)',
   'Warner TV (Romania) (576i)',
   'Timeless Dizi Channel (576i)',
+  'Acasa',
+  'Acasa Gold',
+  'BBC Earth Romania (576i)',
+  'Viasat Explore (Romania) (576i)',
+  'Viasat History (Romania) (576i)',
+  'Viasat Nature (Romania) (576i)',
+  'Pro Arena HD',
   'BBC First Romania (576i)',
   'Viasat Epic Drama Romania (576i)',
   'Crime + Investigation (Romania)',
@@ -127,7 +134,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.romania2',
-    version: '3.3.0',
+    version: '3.4.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -135,7 +142,7 @@ async function manifest() {
     idPrefixes: ['tvro-'],
     catalogs: [{
       type: 'tv',
-      id: 'canale-ro-v7',
+      id: 'canale-ro-v8',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -175,7 +182,7 @@ function send(res, obj) {
 // sub adrese .html/.htm. Telefonul le reda, dar playerul Samsung le refuza.
 // Le rescriem prin serverul nostru cu terminatii normale .m3u8 / .ts.
 const crypto = require('crypto');
-const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v7';
+const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v8';
 function sign(target) {
   return crypto.createHmac('sha256', PROXY_KEY).update(target).digest('hex').slice(0, 24);
 }
@@ -190,7 +197,7 @@ function isProxiedChannel(url) {
 }
 function baseUrl(req) {
   const proto = req.headers['x-forwarded-proto'] || (/^(localhost|127\.)/.test(req.headers.host || '') ? 'http' : 'https');
-  return proto + '://' + req.headers.host + '/v7';
+  return proto + '://' + req.headers.host + '/v8';
 }
 function hlsUrl(req, kind, target) {
   return baseUrl(req) + '/hls/' + kind + '?u=' + encodeURIComponent(target) + '&s=' + sign(target);
@@ -275,7 +282,7 @@ const server = http.createServer(async (req, res) => {
 
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/canale-ro-v7(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/canale-ro-v8(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
