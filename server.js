@@ -126,7 +126,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.romania2',
-    version: '3.0.0',
+    version: '3.1.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -134,7 +134,7 @@ async function manifest() {
     idPrefixes: ['tvro-'],
     catalogs: [{
       type: 'tv',
-      id: 'canale-ro-v4',
+      id: 'canale-ro-v5',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -169,6 +169,63 @@ function send(res, obj) {
   res.end(body);
 }
 
+
+// Canalele HBO/Cinemax etc. vin printr-un proxy care ascunde bucatile video
+// sub adrese .html/.htm. Telefonul le reda, dar playerul Samsung le refuza.
+// Le rescriem prin serverul nostru cu terminatii normale .m3u8 / .ts.
+function isProxiedChannel(url) {
+  try { return new URL(url).hostname === 'rundle.tv'; } catch { return false; }
+}
+function baseUrl(req) {
+  const proto = req.headers['x-forwarded-proto'] || 'https';
+  return proto + '://' + req.headers.host + '/v5';
+}
+function hlsUrl(req, kind, target) {
+  return baseUrl(req) + '/hls/' + kind + '?u=' + encodeURIComponent(target);
+}
+async function fetchUpstream(target) {
+  const u = new URL(target);
+  if (u.hostname !== 'rundle.tv') throw new Error('host nepermis');
+  return fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+}
+async function sendPlaylist(req, res, target) {
+  const up = await fetchUpstream(target);
+  if (!up.ok) { res.writeHead(502); return res.end('upstream ' + up.status); }
+  const text = await up.text();
+  const lines = text.split(/\r?\n/);
+  let nextIsVariant = false;
+  const out = lines.map(line => {
+    const t = line.trim();
+    if (!t) return line;
+    if (t.startsWith('#')) {
+      if (t.startsWith('#EXT-X-STREAM-INF')) nextIsVariant = true;
+      return line.replace(/URI="([^"]+)"/g, (m, uri) =>
+        'URI="' + hlsUrl(req, 'segment.ts', new URL(uri, target).href) + '"');
+    }
+    const abs = new URL(t, target).href;
+    const kind = nextIsVariant ? 'playlist.m3u8' : 'segment.ts';
+    nextIsVariant = false;
+    return hlsUrl(req, kind, abs);
+  }).join('\n');
+  res.writeHead(200, {
+    'Content-Type': 'application/vnd.apple.mpegurl',
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'no-store'
+  });
+  res.end(out);
+}
+async function sendSegment(req, res, target) {
+  const up = await fetchUpstream(target);
+  if (!up.ok || !up.body) { res.writeHead(502); return res.end('upstream ' + up.status); }
+  res.writeHead(200, {
+    'Content-Type': 'video/mp2t',
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'no-store'
+  });
+  for await (const chunk of up.body) res.write(chunk);
+  res.end();
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://localhost');
@@ -180,9 +237,13 @@ const server = http.createServer(async (req, res) => {
       return res.end('<h1>TVGo România</h1><p>' + channels.length + ' canale românești live.</p>' +
         '<p><a href="stremio://' + req.headers.host + '/manifest.json">Instalează în Stremio</a></p>');
     }
+
+    if (path === '/hls/playlist.m3u8') return sendPlaylist(req, res, u.searchParams.get('u') || '');
+    if (path === '/hls/segment.ts') return sendSegment(req, res, u.searchParams.get('u') || '');
+
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/canale-ro-v4(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/canale-ro-v5(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
@@ -210,7 +271,8 @@ const server = http.createServer(async (req, res) => {
     if (m) {
       const c = (await getChannels()).find(x => x.id === m[1]);
       if (!c) return send(res, { streams: [] });
-      return send(res, { streams: [{ url: c.url, title: c.name + ' • live', behaviorHints: { notWebReady: true } }] });
+      const url = isProxiedChannel(c.url) ? hlsUrl(req, 'playlist.m3u8', c.url) : c.url;
+      return send(res, { streams: [{ url, title: c.name + ' • live', behaviorHints: { notWebReady: true } }] });
     }
 
     res.writeHead(404, { 'Content-Type': 'application/json' });
