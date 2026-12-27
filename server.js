@@ -32,6 +32,7 @@ const KEEP = new Set([
   'SkyShowtime 2',
   'Viasat Kino (Romania) (576i)',
   'Warner TV (Romania) (576i)',
+  'Timeless Dizi Channel (576i)',
   'BBC First Romania (576i)',
   'Viasat Epic Drama Romania (576i)',
   'Crime + Investigation (Romania)',
@@ -126,7 +127,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.romania2',
-    version: '3.2.0',
+    version: '3.3.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -134,7 +135,7 @@ async function manifest() {
     idPrefixes: ['tvro-'],
     catalogs: [{
       type: 'tv',
-      id: 'canale-ro-v6',
+      id: 'canale-ro-v7',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -174,7 +175,7 @@ function send(res, obj) {
 // sub adrese .html/.htm. Telefonul le reda, dar playerul Samsung le refuza.
 // Le rescriem prin serverul nostru cu terminatii normale .m3u8 / .ts.
 const crypto = require('crypto');
-const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v6';
+const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v7';
 function sign(target) {
   return crypto.createHmac('sha256', PROXY_KEY).update(target).digest('hex').slice(0, 24);
 }
@@ -188,8 +189,8 @@ function isProxiedChannel(url) {
   } catch { return false; }
 }
 function baseUrl(req) {
-  const proto = req.headers['x-forwarded-proto'] || 'https';
-  return proto + '://' + req.headers.host + '/v6';
+  const proto = req.headers['x-forwarded-proto'] || (/^(localhost|127\.)/.test(req.headers.host || '') ? 'http' : 'https');
+  return proto + '://' + req.headers.host + '/v7';
 }
 function hlsUrl(req, kind, target) {
   return baseUrl(req) + '/hls/' + kind + '?u=' + encodeURIComponent(target) + '&s=' + sign(target);
@@ -204,7 +205,7 @@ async function fetchUpstream(target) {
   let last;
   for (let i = 0; i < 2; i++) {
     try {
-      const res = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, redirect: 'follow' });
+      const res = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
       if (res.ok || i === 1) return res;
       last = res;
     } catch (e) { if (i === 1) throw e; }
@@ -269,12 +270,12 @@ const server = http.createServer(async (req, res) => {
         '<p><a href="stremio://' + req.headers.host + '/manifest.json">Instalează în Stremio</a></p>');
     }
 
-    if (path === '/hls/playlist.m3u8') { const t = checkSig(u); if (!t) { res.writeHead(403); return res.end('semnatura invalida'); } return sendPlaylist(req, res, t); }
-    if (path === '/hls/segment.ts') { const t = checkSig(u); if (!t) { res.writeHead(403); return res.end('semnatura invalida'); } return sendSegment(req, res, t); }
+    if (path === '/hls/playlist.m3u8') { const t = checkSig(u); if (!t) { res.writeHead(403); return res.end('semnatura invalida'); } return await sendPlaylist(req, res, t); }
+    if (path === '/hls/segment.ts') { const t = checkSig(u); if (!t) { res.writeHead(403); return res.end('semnatura invalida'); } return await sendSegment(req, res, t); }
 
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/canale-ro-v6(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/canale-ro-v7(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
@@ -315,4 +316,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+process.on('unhandledRejection', e => console.error('unhandledRejection:', e && e.message));
+process.on('uncaughtException', e => console.error('uncaughtException:', e && e.message));
 server.listen(PORT, () => console.log('TVGo România addon on port ' + PORT));
