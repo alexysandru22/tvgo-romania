@@ -72,6 +72,13 @@ const KEEP = new Set([
 
 let cache = { at: 0, channels: [] };
 
+// Surse inlocuite verificat 2026-12-27:
+// Viasat Kino din lista e MPEG-2+MP2 (sunet fara imagine pe Samsung);
+// varianta rundle e H.264 720x576 + AAC, compatibila.
+const OVERRIDES = {
+  'Viasat Kino (Romania) (576i)': 'https://rundle.tv/proxy5.php?src=https://flash1.bogulus1.cfd/tivi10/usergenrxs4f7zc.m3u8'
+};
+
 function slug(s) {
   return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -97,7 +104,7 @@ function parsePlaylist(text) {
     let id = 'tvro-' + slug(cleanName);
     if (seen.has(id)) id = id + '-' + (seen.get(id) + 1);
     seen.set(id.replace(/-\d+$/, ''), (seen.get(id.replace(/-\d+$/, '')) || 0) + 1);
-    channels.push({ id, name: cleanName, rawName: name, logo, group, url });
+    channels.push({ id, name: cleanName, rawName: name, logo, group, url: OVERRIDES[cleanName] || url });
   }
   channels.sort((a, b) => a.name.localeCompare(b.name, 'ro'));
   return channels;
@@ -113,7 +120,7 @@ async function getChannels() {
     }));
     const byUrl = new Map();
     for (const c of parsePlaylist(texts.join('\n'))) {
-      if (!byUrl.has(c.url)) byUrl.set(c.url, c);
+      if (!byUrl.has(c.name)) byUrl.set(c.name, c);
     }
     const channels = [...byUrl.values()].sort((a, b) => a.name.localeCompare(b.name, 'ro'));
     if (channels.length) cache = { at: Date.now(), channels };
@@ -131,7 +138,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.romania2',
-    version: '3.5.0',
+    version: '3.6.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -139,7 +146,7 @@ async function manifest() {
     idPrefixes: ['tvro-'],
     catalogs: [{
       type: 'tv',
-      id: 'canale-ro-v9',
+      id: 'canale-ro-v10',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -179,7 +186,7 @@ function send(res, obj) {
 // sub adrese .html/.htm. Telefonul le reda, dar playerul Samsung le refuza.
 // Le rescriem prin serverul nostru cu terminatii normale .m3u8 / .ts.
 const crypto = require('crypto');
-const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v9';
+const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v10';
 function sign(target) {
   return crypto.createHmac('sha256', PROXY_KEY).update(target).digest('hex').slice(0, 24);
 }
@@ -189,12 +196,12 @@ function isProxiedChannel(url) {
   // (playerul TV poate refuza http necriptat).
   try {
     const u = new URL(url);
-    return u.hostname === 'rundle.tv' || u.protocol === 'http:';
+    return u.hostname === 'rundle.tv' || u.hostname.endsWith('colatvromania.com') || u.protocol === 'http:';
   } catch { return false; }
 }
 function baseUrl(req) {
   const proto = req.headers['x-forwarded-proto'] || (/^(localhost|127\.)/.test(req.headers.host || '') ? 'http' : 'https');
-  return proto + '://' + req.headers.host + '/v9';
+  return proto + '://' + req.headers.host + '/v10';
 }
 function hlsUrl(req, kind, target) {
   return baseUrl(req) + '/hls/' + kind + '?u=' + encodeURIComponent(target) + '&s=' + sign(target);
@@ -233,6 +240,7 @@ async function sendPlaylist(req, res, target) {
     }
     const abs = new URL(t, target).href;
     const kind = nextIsVariant ? 'playlist.m3u8' : 'segment.ts';
+    if (kind === 'segment.ts' && abs.includes('rundle.tv')) prefetchSegment(abs);
     nextIsVariant = false;
     return hlsUrl(req, kind, abs);
   }).join('\n');
@@ -243,7 +251,26 @@ async function sendPlaylist(req, res, target) {
   });
   res.end(out);
 }
+const segCache = new Map();
+function prefetchSegment(target) {
+  if (segCache.has(target) || segCache.size > 16) return;
+  const p = (async () => {
+    const up = await fetchUpstream(target);
+    if (!up.ok) throw new Error('upstream ' + up.status);
+    return Buffer.from(await up.arrayBuffer());
+  })();
+  p.catch(() => segCache.delete(target));
+  segCache.set(target, p);
+  setTimeout(() => segCache.delete(target), 120000).unref();
+}
 async function sendSegment(req, res, target) {
+  if (segCache.has(target)) {
+    try {
+      const buf = await segCache.get(target);
+      res.writeHead(200, { 'Content-Type': 'video/mp2t', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+      return res.end(buf);
+    } catch { segCache.delete(target); }
+  }
   const up = await fetchUpstream(target);
   if (!up.ok || !up.body) { res.writeHead(502); return res.end('upstream ' + up.status); }
   res.writeHead(200, {
@@ -279,7 +306,7 @@ const server = http.createServer(async (req, res) => {
 
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/canale-ro-v9(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/canale-ro-v10(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
