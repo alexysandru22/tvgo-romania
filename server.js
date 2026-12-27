@@ -27,14 +27,11 @@ const KEEP = new Set([
   'HBO 2 (Romania) (576i)',
   'HBO 3 (Romania) (576i)',
   'Nostalgia TV',
-  'Pro Cinema (576i)',
   'SkyShowtime 1',
   'SkyShowtime 2',
   'Viasat Kino (Romania) (576i)',
   'Warner TV (Romania) (576i)',
   'Timeless Dizi Channel (576i)',
-  'Acasa',
-  'Acasa Gold',
   'BBC Earth Romania (576i)',
   'Viasat Explore (Romania) (576i)',
   'Viasat History (Romania) (576i)',
@@ -134,7 +131,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.romania2',
-    version: '3.4.0',
+    version: '3.5.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -142,7 +139,7 @@ async function manifest() {
     idPrefixes: ['tvro-'],
     catalogs: [{
       type: 'tv',
-      id: 'canale-ro-v8',
+      id: 'canale-ro-v9',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -182,7 +179,7 @@ function send(res, obj) {
 // sub adrese .html/.htm. Telefonul le reda, dar playerul Samsung le refuza.
 // Le rescriem prin serverul nostru cu terminatii normale .m3u8 / .ts.
 const crypto = require('crypto');
-const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v8';
+const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v9';
 function sign(target) {
   return crypto.createHmac('sha256', PROXY_KEY).update(target).digest('hex').slice(0, 24);
 }
@@ -197,7 +194,7 @@ function isProxiedChannel(url) {
 }
 function baseUrl(req) {
   const proto = req.headers['x-forwarded-proto'] || (/^(localhost|127\.)/.test(req.headers.host || '') ? 'http' : 'https');
-  return proto + '://' + req.headers.host + '/v8';
+  return proto + '://' + req.headers.host + '/v9';
 }
 function hlsUrl(req, kind, target) {
   return baseUrl(req) + '/hls/' + kind + '?u=' + encodeURIComponent(target) + '&s=' + sign(target);
@@ -212,7 +209,7 @@ async function fetchUpstream(target) {
   let last;
   for (let i = 0; i < 2; i++) {
     try {
-      const res = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+      const res = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, redirect: 'follow', signal: AbortSignal.timeout(30000) });
       if (res.ok || i === 1) return res;
       last = res;
     } catch (e) { if (i === 1) throw e; }
@@ -282,7 +279,7 @@ const server = http.createServer(async (req, res) => {
 
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/canale-ro-v8(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/canale-ro-v9(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
