@@ -21,7 +21,6 @@ const KEEP = new Set([
   'FILMBOX+ Love & Crime Romania',
   'FILMBOX+ One Romania',
   'Film Cafe Romania (576i)',
-  'Film Mania Romania',
   'Film Now (576i)',
   'HBO (Romania) (576i)',
   'HBO 2 (Romania) (576i)',
@@ -30,7 +29,6 @@ const KEEP = new Set([
   'SkyShowtime 1',
   'SkyShowtime 2',
   'Viasat Kino (Romania) (576i)',
-  'Warner TV (Romania) (576i)',
   'Timeless Dizi Channel (576i)',
   'BBC Earth Romania (576i)',
   'Viasat Explore (Romania) (576i)',
@@ -138,7 +136,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.romania2',
-    version: '3.6.0',
+    version: '3.7.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -146,7 +144,7 @@ async function manifest() {
     idPrefixes: ['tvro-'],
     catalogs: [{
       type: 'tv',
-      id: 'canale-ro-v10',
+      id: 'canale-ro-v11',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -186,7 +184,7 @@ function send(res, obj) {
 // sub adrese .html/.htm. Telefonul le reda, dar playerul Samsung le refuza.
 // Le rescriem prin serverul nostru cu terminatii normale .m3u8 / .ts.
 const crypto = require('crypto');
-const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v10';
+const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v11';
 function sign(target) {
   return crypto.createHmac('sha256', PROXY_KEY).update(target).digest('hex').slice(0, 24);
 }
@@ -196,12 +194,12 @@ function isProxiedChannel(url) {
   // (playerul TV poate refuza http necriptat).
   try {
     const u = new URL(url);
-    return u.hostname === 'rundle.tv' || u.hostname.endsWith('colatvromania.com') || u.protocol === 'http:';
+    return u.hostname === 'rundle.tv' || u.protocol === 'http:';
   } catch { return false; }
 }
 function baseUrl(req) {
   const proto = req.headers['x-forwarded-proto'] || (/^(localhost|127\.)/.test(req.headers.host || '') ? 'http' : 'https');
-  return proto + '://' + req.headers.host + '/v10';
+  return proto + '://' + req.headers.host + '/v11';
 }
 function hlsUrl(req, kind, target) {
   return baseUrl(req) + '/hls/' + kind + '?u=' + encodeURIComponent(target) + '&s=' + sign(target);
@@ -306,7 +304,7 @@ const server = http.createServer(async (req, res) => {
 
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/canale-ro-v10(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/canale-ro-v11(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
