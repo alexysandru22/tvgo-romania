@@ -56,7 +56,7 @@ const KEEP = new Set([
   'Prima Sport 1',
   'Prima Sport 2',
   'Prima Sport 3',
-  'Prima Sport 4 HD',
+  'Prima Sport 4',
   'Prima Sport 5 HD (1080i)',
   'Realitatea Sportiva',
   'Sport Extra',
@@ -126,7 +126,7 @@ async function manifest() {
   const channels = await getChannels();
   return {
     id: 'ro.tvgo.romania2',
-    version: '3.1.0',
+    version: '3.2.0',
     name: 'TVGo România',
     description: 'Canale TV românești live din lista publică iptv-org (' + channels.length + ' canale)',
     resources: ['catalog', 'meta', 'stream'],
@@ -134,7 +134,7 @@ async function manifest() {
     idPrefixes: ['tvro-'],
     catalogs: [{
       type: 'tv',
-      id: 'canale-ro-v5',
+      id: 'canale-ro-v6',
       name: 'Canale românești',
       extra: [
         { name: 'search', isRequired: false },
@@ -173,20 +173,44 @@ function send(res, obj) {
 // Canalele HBO/Cinemax etc. vin printr-un proxy care ascunde bucatile video
 // sub adrese .html/.htm. Telefonul le reda, dar playerul Samsung le refuza.
 // Le rescriem prin serverul nostru cu terminatii normale .m3u8 / .ts.
+const crypto = require('crypto');
+const PROXY_KEY = process.env.PROXY_SECRET || 'tvgo-romania-v6';
+function sign(target) {
+  return crypto.createHmac('sha256', PROXY_KEY).update(target).digest('hex').slice(0, 24);
+}
 function isProxiedChannel(url) {
-  try { return new URL(url).hostname === 'rundle.tv'; } catch { return false; }
+  // Prin serverul nostru (https, .m3u8/.ts) trec: canalele rundle.tv
+  // (bucati .html/.htm refuzate de Samsung) si cele http:// simple
+  // (playerul TV poate refuza http necriptat).
+  try {
+    const u = new URL(url);
+    return u.hostname === 'rundle.tv' || u.protocol === 'http:';
+  } catch { return false; }
 }
 function baseUrl(req) {
   const proto = req.headers['x-forwarded-proto'] || 'https';
-  return proto + '://' + req.headers.host + '/v5';
+  return proto + '://' + req.headers.host + '/v6';
 }
 function hlsUrl(req, kind, target) {
-  return baseUrl(req) + '/hls/' + kind + '?u=' + encodeURIComponent(target);
+  return baseUrl(req) + '/hls/' + kind + '?u=' + encodeURIComponent(target) + '&s=' + sign(target);
+}
+function checkSig(u) {
+  const target = u.searchParams.get('u') || '';
+  return target && u.searchParams.get('s') === sign(target) ? target : '';
 }
 async function fetchUpstream(target) {
   const u = new URL(target);
-  if (u.hostname !== 'rundle.tv') throw new Error('host nepermis');
-  return fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  if (!/^https?:$/.test(u.protocol)) throw new Error('protocol nepermis');
+  let last;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const res = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, redirect: 'follow' });
+      if (res.ok || i === 1) return res;
+      last = res;
+    } catch (e) { if (i === 1) throw e; }
+    await new Promise(r => setTimeout(r, 600));
+  }
+  return last;
 }
 async function sendPlaylist(req, res, target) {
   const up = await fetchUpstream(target);
@@ -222,8 +246,15 @@ async function sendSegment(req, res, target) {
     'Access-Control-Allow-Origin': '*',
     'Cache-Control': 'no-store'
   });
-  for await (const chunk of up.body) res.write(chunk);
-  res.end();
+  try {
+    for await (const chunk of up.body) {
+      if (res.destroyed) break;
+      if (!res.write(chunk)) await new Promise(r => res.once('drain', r));
+    }
+  } catch (e) {
+    console.error('segment intrerupt:', e.message);
+  }
+  if (!res.destroyed) res.end();
 }
 
 const server = http.createServer(async (req, res) => {
@@ -238,12 +269,12 @@ const server = http.createServer(async (req, res) => {
         '<p><a href="stremio://' + req.headers.host + '/manifest.json">Instalează în Stremio</a></p>');
     }
 
-    if (path === '/hls/playlist.m3u8') return sendPlaylist(req, res, u.searchParams.get('u') || '');
-    if (path === '/hls/segment.ts') return sendSegment(req, res, u.searchParams.get('u') || '');
+    if (path === '/hls/playlist.m3u8') { const t = checkSig(u); if (!t) { res.writeHead(403); return res.end('semnatura invalida'); } return sendPlaylist(req, res, t); }
+    if (path === '/hls/segment.ts') { const t = checkSig(u); if (!t) { res.writeHead(403); return res.end('semnatura invalida'); } return sendSegment(req, res, t); }
 
     if (path === '/manifest.json') return send(res, await manifest());
 
-    let m = path.match(/^\/catalog\/tv\/canale-ro-v5(?:\/(.+))?\.json$/);
+    let m = path.match(/^\/catalog\/tv\/canale-ro-v6(?:\/(.+))?\.json$/);
     if (m) {
       let channels = await getChannels();
       const extra = {};
